@@ -1,9 +1,9 @@
-from llm.geminiClient import GeminiClient
+from llm.genaiClient import GenaiClient
 
 class BaseAgent:
 
     def __init__(self):
-        self.llm = GeminiClient()
+        self.llm = GenaiClient()
 
     def run(self, context: dict) -> dict:
         raise NotImplementedError
