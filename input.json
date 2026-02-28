@@ -1,0 +1,10 @@
+{
+    "filing_status": "single",
+    "w2_income": 50000,
+    "1099_int": [
+        {
+            "payer": "Chase Bank",
+            "interest_income": 500
+        }
+    ]
+}
