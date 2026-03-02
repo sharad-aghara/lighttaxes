@@ -1,0 +1,8 @@
+{
+    "wages": 60000,
+    "taxable_interest": 500,
+    "ordinary_dividends": 1000,
+    "additional_income": 2000,
+    "adjustments": 3000,
+    "standard_deduction": 14600
+}
