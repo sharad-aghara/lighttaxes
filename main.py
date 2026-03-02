@@ -1,23 +1,33 @@
 import json
-from agents.scheduleB import ScheduleBAgent
-from agents.form1040 import Form1040Agent
+from engine.pdfNavigator import PDFNavigator
+from engine.taxTableEngine import TaxTableEngine
+from engine.calculationRegistory import CalculationRegistry
+from engine.dependencyGraph import DependencyGraph
+from agents.form1040Agent import Form1040Agent
+from agents.schedule1Agent import Schedule1Agent
+
 
 def main():
-    with open("input.json") as f:
-        data = json.load(f)
 
-    scheduleB = ScheduleBAgent()
-    scheduleBResponse = scheduleB.run(data)
+    with open("data/input.json") as f:
+        input_data = json.load(f)
 
-    mergeContext = {**data, **scheduleBResponse}
+    ctx = {}
 
-    form1040 = Form1040Agent()
-    result = form1040.run(mergeContext)
+    Form1040Agent().process(input_data, ctx)
+    Schedule1Agent().process(input_data, ctx)
 
-    print("Final result: ", result)
+    pdf_nav = PDFNavigator()
+    tax_table = TaxTableEngine(pdf_nav)
 
-    with open("output/result.json", "w") as f:
-        json.dump(result, f, indent=4)
+    registry = CalculationRegistry(tax_table)
+    graph = DependencyGraph(registry)
+
+    result = graph.compute(ctx)
+
+    print("FINAL OUTPUT:")
+    print(json.dumps(result, indent=4))
+
 
 if __name__ == "__main__":
     main()
