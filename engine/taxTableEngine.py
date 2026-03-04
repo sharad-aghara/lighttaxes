@@ -1,6 +1,5 @@
 import json
 
-
 class TaxTableEngine:
 
     def __init__(self):
