@@ -13,7 +13,7 @@ class ReasoningEngine:
             ["Schedule1", "ScheduleB"]
         """
 
-        res = self.llm.genetate(prompt)
+        res = self.llm.generate(prompt)
         return eval(res)
 
     def determineLineDependencies(self, lineName: str) -> list:

@@ -1,11 +1,13 @@
 import json
+from llm.geminiLLM import GeminiLLM
+from llm.planner import TaxPlanner
 from engine.pdfNavigator import PDFNavigator
 from engine.taxTableEngine import TaxTableEngine
 from engine.calculationRegistory import CalculationRegistry
-from engine.dependencyGraph import DependencyGraph
+from engine.executor import TaxExecutor
+from engine.standardDeductionEngine import StandardDeductionEngine
 from agents.form1040Agent import Form1040Agent
 from agents.schedule1Agent import Schedule1Agent
-
 
 def main():
 
@@ -14,18 +16,29 @@ def main():
 
     ctx = {}
 
-    Form1040Agent().process(input_data, ctx)
-    Schedule1Agent().process(input_data, ctx)
+    # Step 1: LLM Planning
+    llm = GeminiLLM()
+    planner = TaxPlanner(llm)
+    plan = planner.create_execution_plan(input_data)
 
+    # Step 2: IRS PDF Engines
     pdf_nav = PDFNavigator()
-    tax_table = TaxTableEngine(pdf_nav)
+    std_engine = StandardDeductionEngine(pdf_nav)
+    tax_table = TaxTableEngine()
 
+    # Step 3: Agents (inject dependency properly)
+    form_agent = Form1040Agent(std_engine)
+    form_agent.process(input_data, ctx)
+
+    if any(line.startswith("schedule1_") for line in plan):
+        Schedule1Agent().process(input_data, ctx)
+
+    # Step 4: Deterministic Execution
     registry = CalculationRegistry(tax_table)
-    graph = DependencyGraph(registry)
+    executor = TaxExecutor(registry)
 
-    result = graph.compute(ctx)
+    result = executor.execute(plan, ctx)
 
-    print("FINAL OUTPUT:")
     print(json.dumps(result, indent=4))
 
 

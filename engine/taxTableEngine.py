@@ -1,28 +1,16 @@
-import re
+import json
+
 
 class TaxTableEngine:
 
-    def __init__(self, pdf_navigator):
-        self.raw_text = pdf_navigator.extract_tax_table_section()
-        self.table = self.parse_table()
+    def __init__(self):
+        with open("data/2024_tax_table_single.json") as f:
+            self.rows = json.load(f)
 
-    def parse_table(self):
-        lines = self.raw_text.split("\n")
-        table = []
+    def lookup(self, taxable_income, filing_status="single"):
 
-        for line in lines:
-            match = re.findall(r"\d[\d,]*", line)
-            if len(match) >= 2:
-                table.append(match)
-
-        return table
-
-    def lookup_tax(self, taxable_income):
-        for row in self.table:
-            low = int(row[0].replace(",", ""))
-            high = int(row[1].replace(",", ""))
-
-            if low <= taxable_income <= high:
-                return int(row[-1].replace(",", ""))
+        for row in self.rows:
+            if row["low"] <= taxable_income < row["high"]:
+                return row["tax"]
 
         return 0
