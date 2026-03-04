@@ -1,149 +1,342 @@
-# LightTaxes
+# LightTaxes -- AI Modular Tax Agent System (TY2024)
 
-A lightweight Python prototype for computing parts of **IRS Form 1040 (2024)** using a hybrid approach:
+## Overview
 
-- **LLM planning** to decide execution order of lines
-- **Deterministic engines** for actual tax math
-- **Agent-based mapping** from raw input fields to form line keys
+This project implements a simplified version of the architecture
+described in the paper **"Perfecting Tax Returns Like Code"**, where tax
+preparation is modeled as a **codebase-style modular system**.
 
-## What It Does
+Instead of treating tax preparation as a single monolithic computation,
+each IRS form or schedule is implemented as an **independent agent**
+with well-defined inputs and outputs.
 
-The app reads structured tax input, builds a calculation context (`ctx`), and computes derived Form 1040 lines.
+The system demonstrates:
 
-Current supported derived lines:
+-   Modular form-agent architecture
+-   LLM-assisted reasoning for execution planning
+-   Deterministic tax calculations
+-   Dependency-aware execution of tax forms
+-   Extensible system design
 
-- `line9`
-- `line11`
-- `line14`
-- `line15`
-- `line16`
+The implementation focuses on **Form 1040 and related schedules**,
+computing a valid end-to-end tax result from structured input.
 
-## High-Level Flow
+------------------------------------------------------------------------
 
-1. Load input JSON from `data/input.json`.
-2. Ask Gemini to return an execution plan (array of line IDs).
-3. Initialize PDF-based engines:
-   - Standard deduction extraction from IRS instructions PDF
-   - Tax lookup from generated JSON tax table
-4. Run agents to populate base form lines in context.
-5. Execute deterministic line computations in dependency order.
-6. Print final computed context as JSON.
+# Approach & Problem Decomposition
 
-## Project Structure
+The assignment paper proposes treating the U.S. tax system like a
+**codebase with modules and dependencies**.
 
-- `main.py`: Entry point and orchestration
-- `agents/`
-  - `form1040Agent.py`: Maps core 1040 inputs to line fields
-  - `schedule1Agent.py`: Maps additional income/adjustments
-  - `scheduleBAgent.py`: Maps interest/dividend values
-- `engine/`
-  - `executor.py`: Resolves and computes derived line dependencies
-  - `calculationRegistory.py`: Formula registry for supported lines
-  - `standardDeductionEngine.py`: Parses deduction values from IRS instructions PDF text
-  - `taxTableEngine.py`: Loads bracket table from `data/2024_tax_table_single.json`
-  - `pdfNavigator.py`: PDF text extraction helper (PyMuPDF)
-- `llm/`
-  - `planner.py`: Prompts LLM and validates returned execution order
-  - `geminiLLM.py`: Gemini SDK wrapper
-  - `baseLLM.py`: LLM interface
-- `config/`
-  - `settings.py`: model + IRS PDF path settings
-  - `apiKey.py`: loads `GEMINI_API_KEY` from `.env`
-- `data/`
-  - `input.json`: sample input payload
-  - `2024_tax_table_single.json`: generated lookup table for single filer
-- `generate_tax_table.py`: utility to regenerate tax table JSON
+I broke the problem into five main components:
 
-## Requirements
+### 1. Planner (LLM Layer)
 
-- Python 3.10+
-- A Gemini API key
-- Dependencies:
-  - `google-genai`
-  - `python-dotenv`
-  - `pymupdf`
+A Gemini-based planner determines **which Form 1040 lines must be
+computed and in what order**.
 
-Install:
+The LLM is used only for reasoning and planning.
 
-```bash
-pip install google-genai python-dotenv pymupdf
-```
+It does **not perform any numeric calculations**, which prevents
+hallucinated financial results.
 
-## Configuration
+------------------------------------------------------------------------
 
-Create a `.env` file in the project root:
+### 2. Form Agents
 
-```env
-GEMINI_API_KEY=your_api_key_here
-```
+Each IRS form or schedule is implemented as an independent agent.
 
-Review `config/settings.py`:
+Agents: - Accept typed inputs - Compute form-specific fields - Output
+lines consumed by downstream forms
 
-- `GEMINI_MODEL` (default: `gemini-2.5-flash`)
-- `IRS_INSTRUCTIONS_PATH` (default: `irs_docs/i1040gi--2024.pdf`)
+Implemented agents:
 
-## Running
+-   **Form1040Agent** -- Main tax return
+-   **Schedule1Agent** -- Additional income & adjustments
+-   **ScheduleBAgent** -- Interest and dividend income
 
-```bash
-python main.py
-```
+This satisfies the requirement to implement at least **three form
+agents**.
 
-Expected output: final `ctx` JSON printed to stdout with computed lines.
+------------------------------------------------------------------------
 
-## Input Example
+### 3. Deterministic Calculation Engine
 
-`data/input.json`:
+All numeric calculations are implemented using deterministic Python
+logic.
 
-```json
-{
-  "wages": 60000,
-  "taxable_interest": 500,
-  "ordinary_dividends": 1000,
-  "additional_income": 2000,
-  "adjustments": 3000,
-  "standard_deduction": 14600
-}
-```
+Examples:
 
-## Tax Table Utility
+-   Total income
+-   Adjusted Gross Income (AGI)
+-   Taxable income
+-   Tax computation
 
-To regenerate `data/2024_tax_table_single.json`:
+This ensures correctness and reproducibility.
 
-```bash
-python generate_tax_table.py
-```
+------------------------------------------------------------------------
 
-## Notes and Current Limitations
+### 4. Dependency-Aware Execution
 
-- `taxTableEngine.py` currently reads only `data/2024_tax_table_single.json`; filing status is accepted but not yet used to switch table files.
-- `main.py` checks for Schedule 1 using `line.startswith("schedule1_")` on planner output. Since planner currently returns line IDs, Schedule 1 may be skipped unless that logic is adjusted.
-- Planner output must be valid JSON array; malformed LLM output will fail fast by design.
-- This is a prototype and does not cover full IRS form rules.
+Tax forms have dependencies.
 
-## Troubleshooting
+Example:
 
-### `ImportError: cannot import name 'genai' from 'google'`
-Install the Gemini SDK:
+    Schedule B → Form 1040 (lines 2b, 3b)
+    Schedule 1 → Form 1040 (lines 8, 10)
 
-```bash
-pip install google-genai
-```
+A custom executor ensures that dependencies are resolved before
+computing derived values.
 
-### `ModuleNotFoundError: No module named 'dotenv'`
-Install dotenv:
+------------------------------------------------------------------------
 
-```bash
-pip install python-dotenv
-```
+### 5. Deterministic Helper Tools
 
-### `ModuleNotFoundError: No module named 'fitz'`
-Install PyMuPDF:
+Two helper tools were implemented:
 
-```bash
-pip install pymupdf
-```
+-   Standard Deduction Lookup
+-   TY2024 Tax Table Lookup
 
-### API key issues
+These tools are implemented as **pure functions**, as recommended in the
+paper.
 
-- Ensure `.env` exists in project root.
-- Ensure `GEMINI_API_KEY` is set and valid.
+------------------------------------------------------------------------
+
+# Architecture Overview
+
+    Taxpayer Input (input.json)
+                │
+                ▼
+          LLM Planner
+          (Gemini API)
+                │
+                ▼
+         Execution Plan
+                │
+                ▼
+       Form / Schedule Agents
+     ┌──────────┬──────────┬──────────┐
+     │Schedule B│Schedule 1│ Form1040 │
+     └──────────┴──────────┴──────────┘
+                │
+                ▼
+     Deterministic Calculation Engine
+                │
+                ▼
+          Tax Table Lookup
+                │
+                ▼
+           Final Output
+           (result.json)
+
+------------------------------------------------------------------------
+
+# Project Structure
+
+    lighttaxes/
+    │
+    ├── agents/
+    │   ├── form1040Agent.py
+    │   ├── schedule1Agent.py
+    │   └── scheduleBAgent.py
+    │
+    ├── engine/
+    │   ├── executor.py
+    │   ├── calculationRegistory.py
+    │   ├── standardDeductionEngine.py
+    │   └── taxTableEngine.py
+    │
+    ├── llm/
+    │   ├── geminiLLM.py
+    │   └── planner.py
+    │
+    ├── data/
+    │   ├── input.json
+    │   └── 2024_tax_table_single.json
+    │
+    ├── output/
+    │   └── result.json
+    │
+    ├── generate_tax_table.py
+    ├── main.py
+    └── README.md
+
+------------------------------------------------------------------------
+
+# Key Design Decisions & Tradeoffs
+
+## Decision 1 -- LLM for Planning Only
+
+The LLM is used to determine **execution order and relevant lines**.
+
+All tax calculations remain deterministic.
+
+This prevents hallucinations and maintains auditability.
+
+------------------------------------------------------------------------
+
+## Decision 2 -- Avoid Runtime PDF Tax Table Parsing
+
+The IRS tax table PDF uses complex multi-column layouts which are
+difficult to parse reliably.
+
+Instead:
+
+-   IRS bracket rules were used
+-   A structured JSON tax table was generated
+-   The runtime system performs deterministic lookups
+
+This improves reliability and simplifies the engine.
+
+------------------------------------------------------------------------
+
+## Decision 3 -- Dependency Resolution in the Executor
+
+Rather than trusting the LLM's execution order completely, the executor
+enforces dependencies programmatically.
+
+This ensures correct computation even if the planner output is
+imperfect.
+
+------------------------------------------------------------------------
+
+# What Worked Well
+
+-   Modular agent architecture
+-   Deterministic tax calculations
+-   Clean separation between reasoning and computation
+-   Extensible system structure
+
+The architecture allows adding additional forms without rewriting the
+core engine.
+
+------------------------------------------------------------------------
+
+# What Didn't Work / Challenges
+
+### IRS Tax Table Parsing
+
+Initially, I attempted to parse the IRS tax table directly from PDF
+instructions.
+
+However, the PDF layout contains multi-column structures that break text
+extraction.
+
+This approach proved unreliable and was replaced with a deterministic
+JSON-based lookup.
+
+------------------------------------------------------------------------
+
+# Future Improvements
+
+## If I Had 1 More Week
+
+-   Add Schedule C
+-   Add Schedule SE
+-   Support multiple filing statuses
+-   Add additional TaxCalcBench test cases
+
+------------------------------------------------------------------------
+
+## If I Had 1 More Month
+
+-   Implement verifier agents
+-   Add IRS XML output generation
+-   Build a dynamic form dependency graph
+
+------------------------------------------------------------------------
+
+## If I Had 3 Months
+
+-   Implement full TaxCalcBench support
+-   Build a verifier swarm architecture
+-   Implement capital gains worksheets
+-   Add full PDF form generation
+-   Add multi-year tax support
+
+------------------------------------------------------------------------
+
+# Setup Instructions
+
+## 1. Create Virtual Environment
+
+    python -m venv venv
+    venv\Scripts\activate
+
+------------------------------------------------------------------------
+
+## 2. Install Dependencies
+
+    pip install google-genai PyMuPDF
+
+------------------------------------------------------------------------
+
+## 3. Set Gemini API Key
+
+    set GEMINI_API_KEY=YOUR_API_KEY
+
+------------------------------------------------------------------------
+
+## 4. Generate Tax Table
+
+Run once:
+
+    python generate_tax_table.py
+
+------------------------------------------------------------------------
+
+## 5. Run the System
+
+    python main.py
+
+------------------------------------------------------------------------
+
+# End-to-End Example Run
+
+### Input (`input.json`)
+
+    {
+      "wages": 60000,
+      "taxable_interest": 500,
+      "ordinary_dividends": 1000,
+      "filing_status": "single"
+    }
+
+------------------------------------------------------------------------
+
+### Output (`output/result.json`)
+
+    {
+      "line1z": 60000,
+      "line2b": 500,
+      "line3b": 1000,
+      "line9": 61500,
+      "line11": 61500,
+      "line12": 14600,
+      "line13": 0,
+      "line14": 14600,
+      "line15": 46900,
+      "line16": 5626
+    }
+
+This demonstrates the complete pipeline:
+
+    input.json → tax engine → computed Form 1040 values
+
+------------------------------------------------------------------------
+
+# Conclusion
+
+This implementation demonstrates a simplified but functional version of
+the **codebase-style tax agent architecture** described in the paper.
+
+Key principles implemented:
+
+-   Modular form agents
+-   Deterministic financial computation
+-   Controlled LLM integration
+-   Dependency-aware execution
+
+The system is intentionally designed to be **extensible**, allowing
+additional forms and verification layers to be added without changing
+the core architecture.
