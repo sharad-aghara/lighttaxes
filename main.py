@@ -1,3 +1,4 @@
+import os
 import json
 from llm.geminiLLM import GeminiLLM
 from llm.planner import TaxPlanner
@@ -8,6 +9,7 @@ from engine.executor import TaxExecutor
 from engine.standardDeductionEngine import StandardDeductionEngine
 from agents.form1040Agent import Form1040Agent
 from agents.schedule1Agent import Schedule1Agent
+from agents.scheduleBAgent import ScheduleBAgent
 
 def main():
 
@@ -29,6 +31,7 @@ def main():
     # Step 3: Agents (inject dependency properly)
     form_agent = Form1040Agent(std_engine)
     form_agent.process(input_data, ctx)
+    ScheduleBAgent().process(input_data, ctx)
 
     if any(line.startswith("schedule1_") for line in plan):
         Schedule1Agent().process(input_data, ctx)
@@ -39,7 +42,11 @@ def main():
 
     result = executor.execute(plan, ctx)
 
-    print(json.dumps(result, indent=4))
+    os.makedirs("output", exist_ok=True)
+    with open("output/result.json", "w") as f:
+        json.dump(result, f, indent=4)
+
+    print("Result saved to output/result.json")
 
 
 if __name__ == "__main__":
